@@ -32,3 +32,13 @@ def receive_file(sock, destination_dir):
             received_bytes += len(data)
             
     return local_path, received_hash
+
+
+def send_command(sock, command):
+    """Envoie une commande textuelle au serveur."""
+    sock.send(command.encode().ljust(1024))
+
+def receive_command(sock):
+    """Reçoit une commande textuelle."""
+    data = sock.recv(1024).decode().strip()
+    return data

@@ -5,8 +5,7 @@ import os
 # Ajout du dossier parent au path pour importer 'common'
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from common.crypto_utils import generate_file_hash, encrypt_file
-from common.network_utils import receive_file
-
+from common.network_utils import receive_file, send_file, receive_command
 VAULT_KEY = b"CeciEstUneCleSecreteDe32Octets!!" # 32 bytes pour AES-256
 STORAGE_DIR = "vault_storage"
 
@@ -17,28 +16,31 @@ def start_server():
     server_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     server_sock.bind(('0.0.0.0', 5000))
     server_sock.listen(5)
-    print("[SERVER] Coffre-fort numérique en attente...")
 
     while True:
+        print("En attente d'une connexion....")
         client_sock, addr = server_sock.accept()
-        print(f"[+] Connexion de {addr}")
-        
-        # 1. Réception du fichier
-        local_path, client_hash = receive_file(client_sock, STORAGE_DIR)
-        
-        if local_path:
-            # 2. Vérification de l'empreinte (Intégrité)
-            server_hash = generate_file_hash(local_path)
-            
-            if server_hash == client_hash:
-                print(f"[OK] Empreinte valide pour {local_path}. Chiffrement activé.")
-                # 3. Chiffrement AES
-                enc_path = encrypt_file(local_path, VAULT_KEY)
-                os.remove(local_path) # On supprime le fichier en clair
-                print(f"[OK] Fichier stocké en toute sécurité : {enc_path}")
-            else:
-                print("[ERREUR] Empreinte invalide ! Fichier corrompu ou modifié.")
+        request = receive_command(client_sock) # On attend "UPLOAD" ou "DOWNLOAD"
+        print(request)
+        if request == "UPLOAD":
+            local_path, client_hash = receive_file(client_sock, STORAGE_DIR)
+            if local_path and generate_file_hash(local_path) == client_hash:
+                encrypt_file(local_path, VAULT_KEY)
                 os.remove(local_path)
+                print(f"[OK] Fichier chiffré et stocké pour {addr}")
+
+        elif request.startswith("DOWNLOAD"):
+            # Format attendu : "DOWNLOAD:nom_du_fichier.txt"
+            _, filename = request.split(":")
+            enc_path = os.path.join(STORAGE_DIR, filename + ".enc")
+            
+            if os.path.exists(enc_path):
+                print(f"[+] Envoi du fichier chiffré {filename} à {addr}")
+                # On envoie le hash du fichier chiffré pour l'intégrité du transfert
+                enc_hash = generate_file_hash(enc_path)
+                send_file(client_sock, enc_path, enc_hash)
+            else:
+                print(f"[!] Fichier {filename} introuvable dans le coffre.")
         
         client_sock.close()
 
