@@ -63,10 +63,10 @@ if __name__ == "__main__":
     # Usage: python client.py download secret.txt
     if len(sys.argv) > 2:
         action = sys.argv[1].lower()
-        target = sys.argv[2]
-        
+        server_ip = sys.argv[2]
+        target = sys.argv[3]
         if action == "upload":
-            upload_to_vault(target)
+            upload_to_vault(target, server_ip)
             pass 
         elif action == "download":
-            download_from_vault(target)
+            download_from_vault(target, server_ip)
